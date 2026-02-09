@@ -1,0 +1,52 @@
+# Workflow 的名称
+name: Sync Docker Images to Aliyun ACR
+
+# 在 GitHub Actions 页面显示的运行名称
+run-name: ${{ github.actor }} is syncing Docker images
+
+# 触发条件配置
+on:
+  # 代码推送触发
+  push:
+    # 监听的分支
+    branches:
+      - main  # 仅 main 分支
+    # 仅指定文件变更时触发
+    paths:
+      - 'images.txt'                # images.txt 文件更新
+      - '.github/workflows/sync.yml' # workflow 文件自身更新
+  # 允许手动触发
+  workflow_dispatch:
+
+# 任务定义
+jobs:
+  # 同步镜像的任务
+  sync-images:
+    # 运行环境：Ubuntu 最新版
+    runs-on: ubuntu-latest
+
+    # 任务步骤
+    steps:
+      # 步骤1：拉取 GitHub 仓库代码
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # 步骤2：登录阿里云容器镜像服务（ACR）
+      - name: Login to Aliyun Container Registry (ACR)
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ secrets.ACR_REGISTRY }}  # ACR 镜像仓库地址（从 Secrets 获取）
+          username: ${{ secrets.ACR_USERNAME }}  # ACR 用户名（RAM AccessKey ID）
+          password: ${{ secrets.ACR_PASSWORD }}  # ACR 密码（RAM AccessKey Secret）
+
+      # 步骤3：执行同步脚本
+      - name: Execute sync script
+        run: |
+          bash "${{ github.workspace }}/sync.sh"  # 运行仓库根目录下的 sync.sh 脚本
+        env:
+          ACR_REGISTRY: ${{ secrets.ACR_REGISTRY }}  # 传递 ACR 地址到脚本环境变量
+          ACR_NAMESPACE: ${{ secrets.ACR_NAMESPACE }}  # 传递 ACR 命名空间到脚本环境变量
+
+      # 步骤4（可选）：打印任务运行状态
+      - name: Job status
+        run: echo "This job's status is ${{ job.status }}"
